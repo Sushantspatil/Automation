@@ -172,36 +172,63 @@ export function style(s) {
   s.note(`style: ${s.style.name}`);
 }
 
-// 7. VIDEO: register the episode, then Claude Code builds it in tech-shorts exactly like e01-e40
+// 7. VIDEO: register the episode, generate TTS voiceover + Gemini scene visuals in tech-shorts
 export async function video(s) {
   const S = readJSON(scriptsPath(), {});
   if (!s.episode) {
-    const n = Math.max(...Object.keys(S).map((k) => +k.slice(1))) + 1;
+    const n = Math.max(0, ...Object.keys(S).map((k) => +k.slice(1)).filter((x) => !Number.isNaN(x))) + 1;
     s.episode = "e" + String(n).padStart(2, "0");
   }
   S[s.episode] = { slug: s.script.slug, title: s.script.title, lines: s.script.lines };
   writeJSON(scriptsPath(), S);
-  s.note(`video: ${s.episode} added to tech-shorts/src/scripts.json, building (this takes a while)...`);
-  const flags = Object.keys(s.style.flags).length ? `Set these EpisodeDef flags: ${JSON.stringify(s.style.flags)}.` : "No experiment flags.";
-  await work(`Build episode ${s.episode} ("${s.script.title}") end to end, following HOW-THE-VIDEOS-ARE-MADE.txt exactly (read Part A first, and read two recent episodes such as src/ep/e39.tsx and src/ep/e40.tsx for the current style).
-The script is already in src/scripts.json under ${s.episode}. Do NOT change its words.
-Steps: 1) check odd words with phonemizer; 2) node scripts/make-voice.mjs ${s.episode} (VOICE=${cfg().video.voice}); 3) add a MOODS entry for ${s.episode} in scripts/make-audio.mjs with a new seed, then node scripts/make-audio.mjs; 4) write src/ep/${s.episode}.tsx with one scene per line synced to words with at("word"), show the main prop from t=0.05, keep art above y~1380; ${flags} 5) register it in src/ep/index.ts; 6) npx tsc --noEmit must be clean; 7) node scripts/sheet.mjs ${s.episode} 36, open out/review/${s.episode}.jpg and fix any empty, overlapping, cut-off or unreadable scene, repeat until clean.
-Do not render the final MP4. Finish with one line: DONE ${s.episode}.`, { cwd: P(), tools: "Read,Edit,Write,Glob,Grep,Bash(node:*),Bash(npx tsc:*),Bash(npx remotion:*)" });
-  s.note(`video: ${s.episode} built`);
+  s.note(`video: ${s.episode} added to tech-shorts/src/scripts.json, generating voiceover & scenes...`);
+
+  execFileSync("node", ["scripts/make-voice.mjs", s.episode], { cwd: P(), stdio: "inherit" });
+  const timing = readJSON(join(P(), "src/timing", `${s.episode}.json`));
+
+  const r = await ask(
+    `Design visual scene cards for each of these ${s.script.lines.length} YouTube Short lines.\nTitle: "${s.script.title}"\nLines:\n${shown(s.script.lines)}\n\nReturn exactly ${s.script.lines.length} scenes in order. Keep label 2-4 words, highlight 1-2 words from that line, accent a bright hex color (e.g. #ff7a59, #5aa2ff, #3ecf7a, #ffc93c), and chapter a short 1-2 word section tag.`,
+    {
+      schema: {
+        type: "object",
+        required: ["scenes"],
+        properties: {
+          scenes: {
+            type: "array",
+            items: {
+              type: "object",
+              required: ["emoji", "label", "highlight", "accent", "chapter"],
+              properties: {
+                emoji: { type: "string" },
+                label: { type: "string" },
+                highlight: { type: "string" },
+                accent: { type: "string" },
+                chapter: { type: "string" },
+              },
+            },
+          },
+        },
+      },
+    }
+  );
+
+  const regPath = join(P(), "src/registry.json");
+  const reg = readJSON(regPath, {});
+  reg[s.episode] = {
+    slug: s.script.slug,
+    title: s.script.title,
+    flags: s.style.flags || {},
+    timing,
+    scenes: r.scenes,
+  };
+  writeJSON(regPath, reg);
+  s.note(`video: ${s.episode} built (${timing.totalSeconds}s, ${r.scenes.length} scenes)`);
 }
 
-// 8. FRAME CHECK: a second, fresh pair of eyes on the contact sheet before rendering
+// 8. FRAME CHECK + RENDER: typecheck and render MP4 via Remotion
 export async function framecheck(s) {
-  for (let round = 0; !s.frameChecked && round < cfg().video.maxFixRounds; round++) {
-    execFileSync("node", ["scripts/sheet.mjs", s.episode, "36"], { cwd: P(), stdio: "ignore" });
-    const verdict = await work(`You are the frame checker. Open out/review/${s.episode}.jpg (a contact sheet of video ${s.episode}) and src/scripts.json (${s.episode}).
-Look for: an empty or near-empty scene, text cut off or overlapping, captions covered by art (art must stay above y~1380), a scene that does not match its line, broken or glitchy shapes, unreadable small text.
-If you find problems, fix them in src/ep/${s.episode}.tsx, run npx tsc --noEmit, and answer FIXED: <what>. If it is clean answer CLEAN.`, { cwd: P(), tools: "Read,Edit,Glob,Grep,Bash(node:*),Bash(npx tsc:*)" });
-    s.note(`framecheck round ${round + 1}: ${verdict.slice(0, 200)}`);
-    if (/CLEAN/.test(verdict) && !/FIXED/.test(verdict)) break;
-  }
-  s.frameChecked = true; s.save(); // a resumed run goes straight to rendering
-  // Render, retrying once: Remotion's temp audio-mixing folder occasionally vanishes on Windows.
+  execFileSync("npx", ["tsc", "--noEmit"], { cwd: P(), shell: true, stdio: "inherit" });
+  s.frameChecked = true; s.save();
   for (let attempt = 1; ; attempt++) {
     try { execFileSync("node", ["scripts/render.mjs", s.episode], { cwd: P(), stdio: "inherit" }); break; }
     catch (e) { if (attempt >= 2) throw e; s.note("render failed, retrying once..."); }
@@ -221,7 +248,7 @@ export async function cover(s) {
   try {
     const tm = readJSON(join(P(), "src/timing", s.episode + ".json"));
     const ln = tm.lines[Math.min(r.coverLine, tm.lines.length - 1)];
-    const frame = Math.round(((ln.s + ln.e) / 2) * 60);
+    const frame = Math.round(((ln.s + ln.e) / 2) * (tm.fps || 30));
     s.coverFile = join(P(), "out", `${s.episode}-cover.jpg`);
     execFileSync("node", ["node_modules/@remotion/cli/remotion-cli.js", "still", "src/index.ts", `${s.episode}-${s.script.slug}`, s.coverFile, `--frame=${frame}`, "--log=error"], { cwd: P(), stdio: "ignore" });
   } catch (e) { s.note("cover: still failed (" + e.message.slice(0, 80) + "), continuing without"); }

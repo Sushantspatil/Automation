@@ -9,8 +9,8 @@
 import { execFileSync } from "node:child_process";
 import { resolve } from "node:path";
 import * as A from "./agents.mjs";
-import { runState, cfg, ROOT, contentMap, hookBank, lessons, posted, allRuns, currentRunId, newRunId } from "./lib/store.mjs";
-import { work, costSoFar } from "./lib/llm.mjs";
+import { runState, cfg, ROOT, contentMap, hookBank, lessons, posted, allRuns, currentRunId, newRunId, readJSON, writeJSON } from "./lib/store.mjs";
+import { ask, costSoFar } from "./lib/llm.mjs";
 import * as yt from "./lib/youtube.mjs";
 import * as tg from "./lib/telegram.mjs";
 
@@ -49,10 +49,40 @@ async function pipeline(steps, id = currentRunId()) {
 async function applyEdit(s) {
   const note = s.editRequest;
   s.editRequest = null; s.asked = false; s.save();
-  await work(`The creator asked for this change to episode ${s.episode}: "${note}".
-Apply it in src/ep/${s.episode}.tsx (and in src/scripts.json only if they asked to change words; then also rerun node scripts/make-voice.mjs ${s.episode} and node scripts/make-audio.mjs). Run npx tsc --noEmit, then node scripts/sheet.mjs ${s.episode} 36 and check out/review/${s.episode}.jpg.`,
-  { cwd: resolve(ROOT, cfg().video.project), tools: "Read,Edit,Write,Glob,Grep,Bash(node:*),Bash(npx tsc:*)" });
-  execFileSync("node", ["scripts/render.mjs", s.episode], { cwd: resolve(ROOT, cfg().video.project), stdio: "inherit" });
+  const proj = resolve(ROOT, cfg().video.project);
+  const regPath = resolve(proj, "src/registry.json");
+  const reg = readJSON(regPath, {});
+  const ep = reg[s.episode];
+  if (ep) {
+    const r = await ask(
+      `Update the visual scenes for episode ${s.episode} ("${ep.title}") based on this creator feedback: "${note}".\nCurrent scenes:\n${JSON.stringify(ep.scenes)}\nReturn the updated scenes array (same length ${ep.scenes.length}).`,
+      {
+        schema: {
+          type: "object",
+          required: ["scenes"],
+          properties: {
+            scenes: {
+              type: "array",
+              items: {
+                type: "object",
+                required: ["emoji", "label", "highlight", "accent", "chapter"],
+                properties: {
+                  emoji: { type: "string" },
+                  label: { type: "string" },
+                  highlight: { type: "string" },
+                  accent: { type: "string" },
+                  chapter: { type: "string" },
+                },
+              },
+            },
+          },
+        },
+      }
+    );
+    ep.scenes = r.scenes;
+    writeJSON(regPath, reg);
+  }
+  execFileSync("node", ["scripts/render.mjs", s.episode], { cwd: proj, stdio: "inherit" });
   s.note("edit applied and re-rendered, asking again");
   await A.approval(s);
 }
