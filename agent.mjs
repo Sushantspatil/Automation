@@ -7,12 +7,33 @@
 //   node agent.mjs approve <eNN>    approve without Telegram
 //   node agent.mjs replies | analytics | seed | status | login | telegram-id | schedule
 import { execFileSync } from "node:child_process";
+import { existsSync, writeFileSync, readFileSync, unlinkSync } from "node:fs";
 import { resolve } from "node:path";
 import * as A from "./agents.mjs";
-import { runState, cfg, ROOT, contentMap, hookBank, lessons, posted, allRuns, currentRunId, newRunId, readJSON, writeJSON } from "./lib/store.mjs";
+import { runState, cfg, ROOT, DATA, contentMap, hookBank, lessons, posted, allRuns, currentRunId, newRunId, readJSON, writeJSON } from "./lib/store.mjs";
 import { ask, costSoFar } from "./lib/llm.mjs";
 import * as yt from "./lib/youtube.mjs";
 import * as tg from "./lib/telegram.mjs";
+
+function withLock(fn) {
+  const lockFile = resolve(DATA, "agent.lock");
+  if (existsSync(lockFile)) {
+    try {
+      const { pid, ts } = JSON.parse(readFileSync(lockFile, "utf8"));
+      const ageMs = Date.now() - ts;
+      let alive = false;
+      try { process.kill(pid, 0); alive = true; } catch {}
+      if (alive && ageMs < 20 * 60000) {
+        console.log(`Another agent process (PID ${pid}) is already running. Skipping.`);
+        return;
+      }
+    } catch {}
+  }
+  writeFileSync(lockFile, JSON.stringify({ pid: process.pid, ts: Date.now() }));
+  const clean = () => { try { unlinkSync(lockFile); } catch {} };
+  process.on("exit", clean);
+  return Promise.resolve(fn()).finally(clean);
+}
 
 const PIPE = ["research", "hooks", "strategy", "script", "factcheck", "style", "video", "framecheck", "cover", "approval", "publish"];
 const PLAN = PIPE.slice(0, 6);
@@ -89,16 +110,18 @@ async function applyEdit(s) {
 
 const [cmd, arg] = process.argv.slice(2);
 switch (cmd) {
-  case "run": await pipeline(PIPE, arg === "--new" ? newRunId() : currentRunId()); break;
+  case "run": await withLock(() => pipeline(PIPE, arg === "--new" ? newRunId() : currentRunId())); break;
   case "plan": { const s = await pipeline(PLAN, arg === "--new" ? newRunId() : currentRunId()); if (s.script) console.log("\n" + s.script.title + "\n" + s.script.lines.map((l, i) => `${i}: ${l}`).join("\n")); break; }
   case "tick": {
-    // Any run from the last 3 days that is waiting for approval or publish.
-    for (const f of allRuns().slice(-6)) {
-      const id = f.replace(".json", ""), s = runState(id);
-      if (Date.now() - new Date(s.date.slice(0, 10)) < 3 * 864e5 && s.done.includes("cover") && !s.done.includes("publish")) await pipeline(PIPE, id);
-    }
-    await A.replies().catch((e) => console.log("  reply failed: " + e.message));
-    await A.analytics().catch((e) => console.log("  analytics failed: " + e.message));
+    await withLock(async () => {
+      // Any run from the last 3 days that is waiting for approval or publish.
+      for (const f of allRuns().slice(-6)) {
+        const id = f.replace(".json", ""), s = runState(id);
+        if (Date.now() - new Date(s.date.slice(0, 10)) < 3 * 864e5 && s.done.includes("cover") && !s.done.includes("publish")) await pipeline(PIPE, id);
+      }
+      await A.replies().catch((e) => console.log("  reply failed: " + e.message));
+      await A.analytics().catch((e) => console.log("  analytics failed: " + e.message));
+    });
     break;
   }
   case "step": {

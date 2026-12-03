@@ -286,6 +286,10 @@ export function nextPostTime() {
   return d.toISOString();
 }
 export async function publish(s) {
+  if (s.youtubeId || posted.get().some((p) => p.episode === s.episode)) {
+    s.note(`publish: ${s.episode} already published, skipping duplicate`);
+    return;
+  }
   const at = nextPostTime();
   if (cfg().publish.platforms.includes("youtube") && !yt.hasOAuth()) {
     // No YouTube login yet: hand-upload pack (video + paste-ready metadata) instead of failing.
