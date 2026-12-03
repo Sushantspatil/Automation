@@ -1,23 +1,19 @@
-Write a YouTube Shorts script for "{{channel}}".
+Write a kids' moral & safety cartoon Shorts voiceover script for "{{channel}}" in **natural spoken Hinglish** (Hindi words written in simple Roman English so it reads smoothly aloud in an Indian voice, e.g., "Aaj hum seekhenge good touch aur bad touch!", "Mummy Papa se hamesha pyar se baat karo!").
 
 Topic: {{topic}}
 Angle: {{angle}}
-Twist: {{twist}}
-Use this proven hook pattern (adapt it, don't copy words that don't fit): {{hook}}  [type: {{hookType}}]
+Twist / Moral: {{twist}}
+Hook inspiration: {{hook}} [type: {{hookType}}]
 
-Rules (from our production guide):
-- {{minWords}}-{{maxWords}} words total, 12-16 lines, one line = one animated scene (~{{targetSeconds}} s).
-- Line 0 = HOOK, 4-5 seconds: an impossible or personal claim, then a question.
-- Lines 1-2 put the viewer inside the problem with a physical picture.
-- Lines 3-8: the mechanism, one tiny visual step per line.
-- Around line 9: the TWIST ("But here's the part everybody gets wrong.").
-- Then proof / consequence.
-- Last line is a half sentence that runs straight back into line 0 so the video loops.
-- Simple spoken words, talk to "you", concrete numbers, sound words ("Clunk." "Nope.").
-- Never claim more than a source says. Use "researchers found", "the main suspect".
-- Markup: [spoken|SHOWN] when a word is said differently than shown: [G P S|GPS], [nineteen eighty one|1981]. Write a lone letter A as [eigh|A].
-- No brand logos; brand names only as words.
+Rules:
+- 10-12 short spoken lines (1 line = 1 cartoon scene, total {{minWords}}-{{maxWords}} words, ~{{targetSeconds}} seconds).
+- Every line MUST be pure spoken Hinglish dialogue/narration (NO stage directions like "Scene:" or brackets).
+- Line 0: Strong spoken hook in Hinglish (e.g., "Kya aap jaante ho good touch aur bad touch mein kya farq hai?").
+- Lines 1-5: Tell a simple, relatable story about a kid (Rohan/Ananya) facing an everyday mistake (shouting at mummy-papa, stranger danger, ignoring someone in need).
+- Lines 6-9: Show the right action clearly (talking gently, saying NO and telling mummy-papa, helping others with a smile).
+- Line 10-11: Warm moral takeaway + happy ending.
+- Keep it 100% kid-safe, gentle, and natural for Indian families.
 
-Lessons from our own data (obey these):
+Lessons from our own data:
 {{lessons}}
 {{feedback}}

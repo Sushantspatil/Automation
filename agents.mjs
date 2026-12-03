@@ -187,7 +187,7 @@ export async function video(s) {
   const timing = readJSON(join(P(), "src/timing", `${s.episode}.json`));
 
   const r = await ask(
-    `Design visual scene cards for each of these ${s.script.lines.length} YouTube Short lines.\nTitle: "${s.script.title}"\nLines:\n${shown(s.script.lines)}\n\nReturn exactly ${s.script.lines.length} scenes in order. Keep label 2-4 words, highlight 1-2 words from that line, accent a bright hex color (e.g. #ff7a59, #5aa2ff, #3ecf7a, #ffc93c), and chapter a short 1-2 word section tag.`,
+    `Direct ${s.script.lines.length} animated 2D kids' cartoon scenes for YouTube Shorts.\nTitle: "${s.script.title}"\nScenes:\n${shown(s.script.lines)}\n\nReturn exactly ${s.script.lines.length} scenes in order:\n- setting: one of "home", "park", "school", "street"\n- prop: one of "heart", "shield", "gift", "book", "star", "warning", "bulb"\n- otherRole: second character interacting with the kid ("mom", "dad", "friend", "stranger", or "none")\n- otherMood: "curious", "shocked", "explaining", "mindblown", "happy", or "sad"\n- mood: kid's mood ("curious", "shocked", "explaining", "mindblown", "happy", "sad")\n- camera: "zoomIn", "panLeft", "panRight", or "shake" (use "shake" for danger/shock moments)\n- bubble: short 2-5 word Hinglish speech bubble (e.g. "Mummy ko batao!", "Pyar se bolo!", "NO! Bad Touch!")\n- sfxTag: short 1-2 word comic badge (e.g. "AREY!", "SHABASH!", "NAHI!", "STOP!", "HELP!")\n- accent: bold comic hex (e.g. "#EF4444", "#2563EB", "#16A34A", "#9333EA", "#EA580C")`,
     {
       schema: {
         type: "object",
@@ -197,13 +197,17 @@ export async function video(s) {
             type: "array",
             items: {
               type: "object",
-              required: ["emoji", "label", "highlight", "accent", "chapter"],
+              required: ["setting", "prop", "otherRole", "otherMood", "mood", "camera", "bubble", "sfxTag", "accent"],
               properties: {
-                emoji: { type: "string" },
-                label: { type: "string" },
-                highlight: { type: "string" },
+                setting: { type: "string", enum: ["home", "park", "school", "street"] },
+                prop: { type: "string", enum: ["heart", "shield", "gift", "book", "star", "warning", "bulb"] },
+                otherRole: { type: "string", enum: ["mom", "dad", "friend", "stranger", "none"] },
+                otherMood: { type: "string", enum: ["curious", "shocked", "explaining", "mindblown", "happy", "sad"] },
+                mood: { type: "string", enum: ["curious", "shocked", "explaining", "mindblown", "happy", "sad"] },
+                camera: { type: "string", enum: ["zoomIn", "panLeft", "panRight", "shake"] },
+                bubble: { type: "string" },
+                sfxTag: { type: "string" },
                 accent: { type: "string" },
-                chapter: { type: "string" },
               },
             },
           },

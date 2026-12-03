@@ -1,8 +1,8 @@
 {
-    "channel": "Bitsnlogic",
-    "myChannel": "@AmanKumar-kz1rn",
-    "niche": "hidden reasons behind everyday technology, explained simply for non-programmers",
-    "audience": "curious people 16-35 who use tech daily but are not engineers",
+    "channel": "Zgod15_09",
+    "myChannel": "@Zgod15_09",
+    "niche": "kids moral and safety animated cartoon stories in Hindi and Hinglish (good touch vs bad touch, respecting mummy-papa, good manners in society, helping others)",
+    "audience": "children and parents in India watching Hindi and Hinglish moral cartoon Shorts",
     "research": {
         "mode": "api",
         "_mode": "browser = Claude opens YouTube in Chrome and reads the pages (no key). api = YouTube Data API (needs YT_API_KEY).",
@@ -11,38 +11,38 @@
         "_note": "Channels to always check. Leave empty and the agent discovers channels from the searches (saved in data/discovered-channels.json).",
         "channels": [],
         "searches": [
-            "why does technology work this way",
-            "hidden reason everyday tech",
-            "how does it actually work tech",
-            "tech facts nobody tells you",
-            "computer myth busted"
+            "good touch bad touch kids cartoon hindi shorts",
+            "moral stories for kids cartoon hindi shorts",
+            "good manners for kids cartoon hinglish shorts",
+            "respect parents kids moral story shorts",
+            "helping others kids cartoon story hindi"
         ],
         "maxDiscover": 4,
         "maxPages": 14,
         "lastN": 30,
         "shortsOnly": true,
-        "maxSeconds": 180,
+        "maxSeconds": 60,
         "outlierMultiple": 3
     },
     "script": {
-        "targetSeconds": 55,
-        "minWords": 170,
-        "maxWords": 210,
+        "targetSeconds": 42,
+        "minWords": 70,
+        "maxWords": 110,
         "maxRewrites": 2
     },
     "styles": [
         {
-            "name": "box-world",
+            "name": "cartoon",
             "flags": {}
         },
         {
-            "name": "box-world neon",
+            "name": "cartoon neon",
             "flags": {
                 "neon": true
             }
         },
         {
-            "name": "box-world chapters",
+            "name": "cartoon chapters",
             "flags": {
                 "progress": true,
                 "chapters": true
@@ -51,18 +51,18 @@
     ],
     "video": {
         "project": "../tech-shorts",
-        "voice": "af_heart",
+        "voice": "en-US-AndrewNeural",
         "maxFixRounds": 2
     },
     "publish": {
         "platforms": [
             "youtube"
         ],
-        "postTime": "00:00",
-        "notBefore": "2026-12-12",
+        "postTime": "19:00",
+        "notBefore": "2026-12-03",
         "_notBefore": "First day the agent may schedule (e08-e20 already fill the calendar up to 11 Dec). Each new video takes the next free day.",
         "_postTime": "Local time the video goes public. The reel uses 19:00 (when followers are most active). You chose 12:00 AM before.",
-        "madeForKids": false,
+        "madeForKids": true,
         "requireApproval": true
     },
     "reply": {
@@ -79,7 +79,7 @@
         "flopMultiple": 0.5
     },
     "models": {
-        "text": "sonnet",
-        "video": "opus"
+        "text": "gemini-2.5-flash",
+        "video": "gemini-3.5-flash"
     }
 }
