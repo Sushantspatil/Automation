@@ -10,7 +10,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, writeFileSync, readFileSync, unlinkSync } from "node:fs";
 import { resolve } from "node:path";
 import * as A from "./agents.mjs";
-import { runState, cfg, ROOT, DATA, contentMap, hookBank, lessons, posted, allRuns, currentRunId, newRunId, readJSON, writeJSON } from "./lib/store.mjs";
+import { runState, cfg, ROOT, DATA, contentMap, hookBank, lessons, posted, allRuns, currentRunId, newRunId, readJSON, writeJSON, today } from "./lib/store.mjs";
 import { ask, costSoFar } from "./lib/llm.mjs";
 import * as yt from "./lib/youtube.mjs";
 import * as tg from "./lib/telegram.mjs";
@@ -114,6 +114,10 @@ switch (cmd) {
   case "plan": { const s = await pipeline(PLAN, arg === "--new" ? newRunId() : currentRunId()); if (s.script) console.log("\n" + s.script.title + "\n" + s.script.lines.map((l, i) => `${i}: ${l}`).join("\n")); break; }
   case "tick": {
     await withLock(async () => {
+      // Catch up if PC was off at the scheduled daily time and today has no run yet.
+      if (!existsSync(resolve(DATA, "runs", `${today()}.json`))) {
+        await pipeline(PIPE, today());
+      }
       // Any run from the last 3 days that is waiting for approval or publish.
       for (const f of allRuns().slice(-6)) {
         const id = f.replace(".json", ""), s = runState(id);
@@ -151,11 +155,15 @@ switch (cmd) {
     break;
   }
   case "schedule": {
-    const node = process.execPath, here = resolve(ROOT, "agent.mjs");
-    const mk = (name, sched, sub) => execFileSync("schtasks", ["/Create", "/F", "/TN", name, "/TR", `cmd /c cd /d "${ROOT}" && "${node}" "${here}" ${sub} >> "${ROOT}\\data\\agent.log" 2>&1`, ...sched], { stdio: "inherit" });
-    mk("Bitsnlogic Agent Daily", ["/SC", "DAILY", "/ST", "06:00"], "run");
+    const node = process.execPath;
+    const mk = (name, sched, sub) => {
+      const bat = resolve(DATA, `task-${sub}.cmd`);
+      writeFileSync(bat, `@echo off\r\ncd /d "${ROOT}"\r\n"${node}" "agent.mjs" ${sub} >> "data\\agent.log" 2>&1\r\n`);
+      execFileSync("schtasks", ["/Create", "/F", "/TN", name, "/TR", `"${bat}"`, ...sched], { stdio: "inherit" });
+    };
+    mk("Bitsnlogic Agent Daily", ["/SC", "DAILY", "/ST", "10:00"], "run");
     mk("Bitsnlogic Agent Tick", ["/SC", "MINUTE", "/MO", "30"], "tick");
-    console.log("Scheduled: daily run at 06:00, tick every 30 min. Log: data/agent.log. Remove with: schtasks /Delete /TN \"Bitsnlogic Agent Daily\" /F");
+    console.log("Scheduled: daily run at 10:00 (plus 30-min catch-up tick). Log: data/agent.log. Remove with: schtasks /Delete /TN \"Bitsnlogic Agent Daily\" /F");
     break;
   }
   default: console.log(readFileSyncHelp());
