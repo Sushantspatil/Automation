@@ -25,9 +25,9 @@
         "outlierMultiple": 3
     },
     "script": {
-        "targetSeconds": 42,
-        "minWords": 70,
-        "maxWords": 110,
+        "targetSeconds": 45,
+        "minWords": 65,
+        "maxWords": 90,
         "maxRewrites": 2
     },
     "styles": [
