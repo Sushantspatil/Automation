@@ -342,7 +342,8 @@ export async function analytics() {
   if (!due.length) return console.log("  analytics: nothing due");
   // With login: YouTube Analytics API. Without: public view counts the research agent read off our Shorts tab today.
   const pub = readJSON(channelStatsPath(), null);
-  const recent = login ? await yt.lastUploads((await yt.myChannel()).uploads, a.normalOverLast + 5, true) : null;
+  const ch = yt.hasKey() && cfg().myChannel ? await yt.channelByHandle(cfg().myChannel).catch(() => null) : (login ? await yt.myChannel().catch(() => null) : null);
+  const recent = ch ? await yt.lastUploads(ch.uploads, a.normalOverLast + 5, false).catch(() => []) : [];
   const norm = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
   for (const p of due) {
     let views, normal, st = null;
