@@ -158,12 +158,14 @@ switch (cmd) {
     const node = process.execPath;
     const mk = (name, sched, sub) => {
       const bat = resolve(DATA, `task-${sub}.cmd`);
+      const vbs = resolve(DATA, `task-${sub}.vbs`);
       writeFileSync(bat, `@echo off\r\ncd /d "${ROOT}"\r\n"${node}" "agent.mjs" ${sub} >> "data\\agent.log" 2>&1\r\n`);
-      execFileSync("schtasks", ["/Create", "/F", "/TN", name, "/TR", `"${bat}"`, ...sched], { stdio: "inherit" });
+      writeFileSync(vbs, `CreateObject("WScript.Shell").Run """${bat}""", 0, False\r\n`);
+      execFileSync("schtasks", ["/Create", "/F", "/TN", name, "/TR", `wscript.exe //B "${vbs}"`, ...sched], { stdio: "inherit" });
     };
     mk("Bitsnlogic Agent Daily", ["/SC", "DAILY", "/ST", "10:00"], "run");
     mk("Bitsnlogic Agent Tick", ["/SC", "MINUTE", "/MO", "30"], "tick");
-    console.log("Scheduled: daily run at 10:00 (plus 30-min catch-up tick). Log: data/agent.log. Remove with: schtasks /Delete /TN \"Bitsnlogic Agent Daily\" /F");
+    console.log("Scheduled silently (no cmd popup): daily run at 10:00, tick every 30 min. Log: data/agent.log.");
     break;
   }
   default: console.log(readFileSyncHelp());
