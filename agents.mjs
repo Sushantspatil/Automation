@@ -187,7 +187,7 @@ export async function video(s) {
   const timing = readJSON(join(P(), "src/timing", `${s.episode}.json`));
 
   const r = await ask(
-    `Direct ${s.script.lines.length} animated 2D kids' cartoon scenes for YouTube Shorts.\nTitle: "${s.script.title}"\nScenes:\n${shown(s.script.lines)}\n\nReturn exactly ${s.script.lines.length} scenes in order:\n- setting: one of "home", "park", "school", "street"\n- prop: one of "heart", "shield", "gift", "book", "star", "warning", "bulb"\n- otherRole: second character interacting with the kid ("mom", "dad", "friend", "stranger", or "none")\n- otherMood: "curious", "shocked", "explaining", "mindblown", "happy", or "sad"\n- mood: kid's mood ("curious", "shocked", "explaining", "mindblown", "happy", "sad")\n- camera: "zoomIn", "panLeft", "panRight", or "shake" (use "shake" for danger/shock moments)\n- bubble: short 2-5 word Hinglish speech bubble (e.g. "Mummy ko batao!", "Pyar se bolo!", "NO! Bad Touch!")\n- sfxTag: short 1-2 word comic badge (e.g. "AREY!", "SHABASH!", "NAHI!", "STOP!", "HELP!")\n- accent: bold comic hex (e.g. "#EF4444", "#2563EB", "#16A34A", "#9333EA", "#EA580C")`,
+    `Direct ${s.script.lines.length} animated 2D kids' cartoon scenes for YouTube Shorts.\nTitle: "${s.script.title}"\nScenes:\n${shown(s.script.lines)}\n\nReturn exactly ${s.script.lines.length} scenes in order:\n- setting: one of "home", "park", "school", "street"\n- prop: match the exact scene object ("heart", "shield", "gift", "book", "star", "warning", "bulb", "candy", "trash", "phone", "food", "money", "hug", "stop")\n- otherRole: second character interacting with the kid ("mom", "dad", "friend", "stranger", "elder", or "none")\n- otherMood: "curious", "shocked", "explaining", "mindblown", "happy", "sad", or "angry"\n- mood: kid's mood ("curious", "shocked", "explaining", "mindblown", "happy", "sad", or "angry")\n- speaker: who is talking ("kid" or "other")\n- effect: emotion particles ("none", "anger", "sad", "love", "sparkle", or "danger")\n- camera: "zoomIn", "panLeft", "panRight", or "shake" (use "shake" for danger/anger/shock)\n- bubble: short 2-5 word Hinglish speech bubble matching that line\n- sfxTag: short 1-2 word comic badge (e.g. "AREY!", "SHABASH!", "NAHI!", "STOP!", "HELP!")\n- accent: bold comic hex (e.g. "#EF4444", "#2563EB", "#16A34A", "#9333EA", "#EA580C")`,
     {
       schema: {
         type: "object",
@@ -197,13 +197,15 @@ export async function video(s) {
             type: "array",
             items: {
               type: "object",
-              required: ["setting", "prop", "otherRole", "otherMood", "mood", "camera", "bubble", "sfxTag", "accent"],
+              required: ["setting", "prop", "otherRole", "otherMood", "mood", "speaker", "effect", "camera", "bubble", "sfxTag", "accent"],
               properties: {
                 setting: { type: "string", enum: ["home", "park", "school", "street"] },
-                prop: { type: "string", enum: ["heart", "shield", "gift", "book", "star", "warning", "bulb"] },
-                otherRole: { type: "string", enum: ["mom", "dad", "friend", "stranger", "none"] },
-                otherMood: { type: "string", enum: ["curious", "shocked", "explaining", "mindblown", "happy", "sad"] },
-                mood: { type: "string", enum: ["curious", "shocked", "explaining", "mindblown", "happy", "sad"] },
+                prop: { type: "string", enum: ["heart", "shield", "gift", "book", "star", "warning", "bulb", "candy", "trash", "phone", "food", "money", "hug", "stop"] },
+                otherRole: { type: "string", enum: ["mom", "dad", "friend", "stranger", "elder", "none"] },
+                otherMood: { type: "string", enum: ["curious", "shocked", "explaining", "mindblown", "happy", "sad", "angry"] },
+                mood: { type: "string", enum: ["curious", "shocked", "explaining", "mindblown", "happy", "sad", "angry"] },
+                speaker: { type: "string", enum: ["kid", "other"] },
+                effect: { type: "string", enum: ["none", "anger", "sad", "love", "sparkle", "danger"] },
                 camera: { type: "string", enum: ["zoomIn", "panLeft", "panRight", "shake"] },
                 bubble: { type: "string" },
                 sfxTag: { type: "string" },
@@ -345,6 +347,7 @@ export async function analytics() {
   const ch = yt.hasKey() && cfg().myChannel ? await yt.channelByHandle(cfg().myChannel).catch(() => null) : (login ? await yt.myChannel().catch(() => null) : null);
   const recent = ch ? await yt.lastUploads(ch.uploads, a.normalOverLast + 5, false).catch(() => []) : [];
   const norm = (t) => t.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const checkedSummary = [];
   for (const p of due) {
     let views, normal, st = null;
     if (login && p.youtubeId) {
@@ -376,7 +379,13 @@ export async function analytics() {
         schema: { type: "object", required: ["lesson"], properties: { lesson: { type: "string" } } } });
       lessons.set([...lessons.get(), { lesson: r.lesson, from: p.episode, date: new Date().toISOString().slice(0, 10) }]);
       await tg.notify(`Flop: ${p.title} = ${p.multiple}x. Lesson saved: ${r.lesson}`);
-    } else p.result = "normal";
+    } else {
+      p.result = "normal";
+    }
+    checkedSummary.push(`• ${p.episode} (${p.title}): ${views} views (${p.multiple}x normal) → ${p.result}`);
+  }
+  if (checkedSummary.length) {
+    await tg.notify(`📊 Analytics checked ${checkedSummary.length} video(s):\n${checkedSummary.join("\n")}`);
   }
   posted.set(list);
 }
